@@ -1,60 +1,83 @@
-# ACCOUNT ANALYSIS
+# Rwanda Macroeconomics Dashboard
 
-import pandas as pd
-import string
-import random
-import datetime
+Live dashboard displaying key macroeconomic indicators sourced from the **National Institute of Statistics of Rwanda (NISR)** and the **National Bank of Rwanda (BNR)**.
 
-# Read an excel with two sheets into two dataframes
-def load_data(name):
-    df, df1 = pd.read_excel(name, sheet_name="1"), pd.read_excel(name, sheet_name="2")
-    return df, df1
+## Indicators
 
-def vlookup(df, df1):
-    # Merge category data by URL
-    df2 = df.merge(df1, on='URL', how='left')
-    df2.to_excel('new.xlsx', sheet_name="3")
-    return True
+| Indicator | Source | Frequency | Details |
+|-----------|--------|-----------|---------|
+| **GDP Growth** | NISR | Quarterly | Real GDP growth rate, sector composition (Agriculture, Industry, Services) |
+| **Inflation / CPI** | NISR | Monthly | Annual & monthly inflation rates, food inflation, CPI index |
+| **Interest Rates** | BNR | Per MPC Meeting | Key Repo Rate (CBR), average lending rate, spread analysis |
+| **Employment** | NISR | Quarterly | Unemployment rate, labour force participation, gender breakdown |
 
-# Check if a value is present within
+## Quick Start
 
-def present_in(df, df1):
-    # This function gets applied to each value within
-    def is_in_column(data, values):
-        if data in values:
-            return True
-        else:
-            return False
+```bash
+# Install dependencies
+pip install -r dashboard/requirements.txt
 
-    df['Present_in_other'] = df['URL'].apply(is_in_column, values=df1['URL'].tolist())
+# Run the dashboard
+streamlit run dashboard/app.py
 
-# Generate a benchmark of 500,000 rows of random data string length of 5, characters between A-Z
+# Or use the run script (auto-installs deps)
+./run.sh
 
-def create_dummy_data():
-    words_1 = [[''.join(random.choices(string.ascii_uppercase, k=5)),"sheet1"] for i in range(0,500000)]
-    words_2 = [[''.join(random.choices(string.ascii_uppercase, k=5)),"sheet2"] for i in range(0,500000)]
+# Run with background data scheduler
+./run.sh --with-scheduler
+```
 
-    # Append lists to URL column in df
-    df = pd.DataFrame(words_1, columns=['URL', 'Item1'] ,index=None)
-    df1 = pd.DataFrame(words_2, columns=['URL','Item2'], index=None)
+Open [http://localhost:8501](http://localhost:8501) in your browser.
 
-    # Save to excel so you can benchmark on your machine
-    writer = pd.ExcelWriter('vloop_test_data.xlsx', engine='xlsxwriter')
-    df.to_excel(writer, sheet_name='1')
-    df1.to_excel(writer, sheet_name='2')
-    writer.save()
+## Project Structure
 
-def test_pandas_time():
-    df, df1 = load_data('vloop_test_data.xlsx')
-    go_time = datetime.datetime.now()
-    data = vlookup(df, df1) # This runs the lookup
-    print(datetime.datetime.now() - go_time)
+```
+dashboard/
+  app.py                  # Main Streamlit dashboard application
+  config.py               # Configuration (URLs, settings, colors)
+  scheduler.py            # Background data refresh scheduler
+  requirements.txt        # Python dependencies
+  scrapers/
+    bnr_scraper.py        # BNR web scraper (interest rates)
+    nisr_scraper.py       # NISR web scraper (GDP, CPI, employment)
+  data/
+    database.py           # SQLite database manager
+  utils/
+    formatters.py         # Display formatting utilities
+  .streamlit/
+    config.toml           # Streamlit theme configuration
+run.sh                    # Startup script
+```
 
+## How Live Updates Work
 
-# This code runs the example on the provided simple dataset
-df,df1 = load_data("test.xlsx")
-vlookup(df,df1)
-# This creates the dummy data of 500,000 rows where you can compare the speed yourself of a excel vlookup vs a python vlookup
-create_dummy_data()
-test_pandas_time()
+The dashboard fetches data from NISR and BNR through multiple strategies:
 
+1. **Web scraping** - Parses NISR and BNR publication pages for newly released data
+2. **PDF parsing** - Extracts data from published monetary policy and statistical reports
+3. **Baseline data** - Maintains verified historical data from official publications as fallback
+
+Data refresh can be triggered:
+- **Manually** via the "Refresh Data" button in the sidebar
+- **Automatically** via the built-in auto-refresh toggle in the sidebar
+- **Scheduled** via the background scheduler (`./run.sh --with-scheduler`)
+
+The scheduler checks for new publications every 6 hours (configurable in `config.py`).
+
+## Data Sources
+
+- **NISR**: [statistics.gov.rw](https://www.statistics.gov.rw) - GDP, CPI, Labour Force Surveys
+- **BNR**: [bnr.rw](https://www.bnr.rw) - Monetary Policy, Interest Rates
+- **Open Data**: [rwanda.opendataforafrica.org](https://rwanda.opendataforafrica.org)
+
+## Features
+
+- **KPI summary cards** with trend indicators and period-over-period changes
+- **Interactive Plotly charts** for all indicators with zoom, pan, and export
+- **Sector breakdown** of GDP (Agriculture, Industry, Services)
+- **BNR inflation target band** overlay on CPI charts
+- **Gender unemployment gap** analysis
+- **Labour force composition** visualization
+- **MPC decision timeline** for interest rate history
+- **Data export** - Download any dataset as CSV
+- **Dark theme** optimized for data visualization
